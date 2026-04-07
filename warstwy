@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#04111a">
+<title>Weather Layers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#04111a;--bg2:#071824;--card:#0a2030;--card2:#0d2538;
+  --border:#0e3048;--border2:#1a4a6a;
+  --accent:#22d3ee;
+  --green:#4ade80;--amber:#fbbf24;--red:#f87171;
+  --text:#e0f2fe;--text2:#7ec8e3;--text3:#3a7a9a;
+  --display:'Barlow Condensed',sans-serif;
+  --body:'Barlow',sans-serif;
+}
+body.mode-fish{--accent:#22d3ee;}
+body.mode-sport{--accent:#a78bfa;}
+body.mode-relax{--accent:#34d399;}
+html{background:var(--bg);min-height:100%}
+body{font-family:var(--body);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:100;background:rgba(4,17,26,.95);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:52px;}
+.logo{font-family:var(--display);font-size:20px;font-weight:800;letter-spacing:1px;color:var(--accent);text-transform:uppercase;transition:color .3s;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.topbar-time{font-family:var(--display);font-size:12px;color:var(--text3);letter-spacing:1px;}
+.gps-btn{background:none;border:1px solid var(--border2);border-radius:6px;color:var(--text2);padding:4px 8px;font-size:11px;cursor:pointer;font-family:var(--display);letter-spacing:1px;transition:all .2s;}
+.gps-btn.loading{color:var(--accent);border-color:var(--accent);animation:pulse2 1s infinite;}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* MODE BAR */
+.mode-bar{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);padding:8px 14px;gap:7px;position:sticky;top:52px;z-index:95;}
+.mode-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 5px;border-radius:10px;border:1px solid var(--border);background:transparent;cursor:pointer;transition:all .2s;}
+.mode-btn .mode-icon{font-size:18px;line-height:1;}
+.mode-btn .mode-label{font-family:var(--display);font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text3);transition:color .2s;}
+body.mode-fish .mode-btn.on{border-color:rgba(34,211,238,.3);background:rgba(34,211,238,.08);}
+body.mode-fish .mode-btn.on .mode-label{color:#22d3ee;}
+body.mode-sport .mode-btn.on{border-color:rgba(167,139,250,.3);background:rgba(167,139,250,.08);}
+body.mode-sport .mode-btn.on .mode-label{color:#a78bfa;}
+body.mode-relax .mode-btn.on{border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.08);}
+body.mode-relax .mode-btn.on .mode-label{color:#34d399;}
+
+/* HERO */
+.hero{position:relative;overflow:hidden;padding:18px 16px 16px;background:linear-gradient(180deg,#071e30 0%,#04111a 100%);border-bottom:1px solid var(--border);}
+.hero::before{content:'';position:absolute;top:-80px;right:-80px;width:350px;height:350px;background:radial-gradient(circle,rgba(34,211,238,.06) 0%,transparent 65%);pointer-events:none;}
+body.mode-sport .hero::before{background:radial-gradient(circle,rgba(167,139,250,.06) 0%,transparent 65%);}
+body.mode-relax .hero::before{background:radial-gradient(circle,rgba(52,211,153,.06) 0%,transparent 65%);}
+.hero-location{font-family:var(--display);font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1;margin-bottom:3px;text-transform:uppercase;}
+.hero-meta{font-family:var(--display);font-size:15px;color:var(--text2);letter-spacing:.5px;margin-bottom:14px;}
+.hero-meta span{color:var(--accent);}
+.action-score-wrap{display:flex;align-items:center;gap:14px;}
+.action-score-ring{position:relative;width:76px;height:76px;flex-shrink:0;}
+.action-score-ring svg{transform:rotate(-90deg);}
+.ring-track{fill:none;stroke:var(--border);stroke-width:5;}
+.ring-fill{fill:none;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.4,0,.2,1),stroke .3s;}
+.ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ring-val{font-family:var(--display);font-size:24px;font-weight:800;line-height:1;}
+.ring-sub{font-size:8px;font-weight:600;letter-spacing:1.5px;color:var(--text3);text-transform:uppercase;margin-top:1px;}
+.action-info{flex:1;}
+.action-mode-badge{font-family:var(--display);font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:3px;}
+.action-title{font-family:var(--display);font-size:22px;font-weight:700;text-transform:uppercase;line-height:1.1;margin-bottom:3px;}
+.action-desc{font-size:11px;color:var(--text2);line-height:1.4;}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:52px;z-index:90;}
+.tab{flex:1;padding:12px 4px;font-family:var(--display);font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text3);background:none;border:none;cursor:pointer;position:relative;transition:color .2s;}
+.tab.on{color:var(--accent);}
+.tab.on::after{content:'';position:absolute;bottom:0;left:10%;right:10%;height:2px;background:var(--accent);border-radius:2px 2px 0 0;}
+
+/* PAGES */
+.page{display:none;padding:12px 14px 60px;max-width:640px;margin:0 auto;animation:pgIn .2s ease;}
+.page.on{display:block;}
+@keyframes pgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ── STANDARD WEATHER WIDGET ── */
+.weather-widget{
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  margin-bottom:12px;overflow:hidden;
+}
+.ww-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px 10px;border-bottom:1px solid var(--border);
+}
+.ww-title{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text3);}
+.ww-status{font-size:10px;color:var(--text3);font-family:var(--display);}
+.ww-status.live{color:var(--green);}
+.ww-main{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);}
+.ww-cell{background:var(--card);padding:12px 14px;}
+.ww-cell-label{font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:4px;}
+.ww-cell-val{font-family:var(--display);font-size:24px;font-weight:700;color:var(--text);line-height:1;}
+.ww-cell-unit{font-size:11px;color:var(--text2);margin-top:2px;}
+.ww-cell.wide{grid-column:1/-1;}
+.ww-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);}
+.ww-mini{background:var(--card);padding:10px 10px;text-align:center;}
+.ww-mini-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;}
+.ww-mini-val{font-family:var(--display);font-size:16px;font-weight:700;color:var(--text);}
+.ww-mini-unit{font-size:9px;color:var(--text3);}
+
+/* FORECAST STRIP */
+.forecast-strip{display:flex;gap:6px;overflow-x:auto;padding:12px 14px;scrollbar-width:none;}
+.forecast-strip::-webkit-scrollbar{display:none;}
+.fc-item{flex-shrink:0;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;text-align:center;min-width:58px;}
+.fc-item.now{border-color:rgba(34,211,238,.3);}
+.fc-time{font-family:var(--display);font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.fc-icon{font-size:18px;margin-bottom:4px;}
+.fc-temp{font-family:var(--display);font-size:16px;font-weight:700;color:var(--text);}
+.fc-rain{font-size:9px;color:var(--text3);margin-top:2px;}
+
+/* ALERTS */
+.alert-banner{
+  background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);
+  border-radius:10px;padding:10px 12px;margin-bottom:10px;
+  display:flex;align-items:flex-start;gap:8px;
+}
+.alert-icon{font-size:16px;flex-shrink:0;margin-top:1px;}
+.alert-text{font-size:12px;color:var(--text);line-height:1.5;}
+.alert-title{font-family:var(--display);font-size:13px;font-weight:700;color:var(--red);letter-spacing:.5px;margin-bottom:2px;}
+
+/* RADAR MAP */
+.radar-wrap{
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  overflow:hidden;margin-bottom:12px;
+}
+.radar-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);}
+.radar-title{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text3);}
+.radar-controls{display:flex;gap:6px;}
+.rc-btn{background:var(--card2);border:1px solid var(--border);color:var(--text2);padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;font-family:var(--display);letter-spacing:.5px;transition:all .15s;}
+.rc-btn.on{background:var(--cyan-d);color:var(--accent);border-color:rgba(34,211,238,.3);}
+#radarMap{height:280px;width:100%;}
+.radar-legend{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;font-size:10px;color:var(--text3);}
+.radar-timestamp{font-family:var(--display);font-size:10px;letter-spacing:1px;}
+.radar-play-btn{background:var(--card2);border:1px solid var(--border);color:var(--text2);padding:4px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-family:var(--display);}
+
+/* LAYERS */
+.layers-list{display:flex;flex-direction:column;gap:7px;}
+.layer{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:12px 13px;display:flex;align-items:center;gap:11px;cursor:pointer;transition:border-color .2s;animation:pgIn .3s ease both;}
+.layer:hover{border-color:var(--border2);}
+.layer-num{font-family:var(--display);font-size:26px;font-weight:800;color:var(--border2);line-height:1;flex-shrink:0;width:26px;text-align:center;}
+.layer-body{flex:1;min-width:0;}
+.layer-name{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:2px;}
+.layer-desc{font-size:11px;color:var(--text2);line-height:1.4;}
+.layer-right{flex-shrink:0;text-align:right;}
+.layer-score{font-family:var(--display);font-size:28px;font-weight:800;line-height:1;}
+.layer-bar-wrap{width:50px;height:3px;background:var(--border);border-radius:2px;margin-top:4px;}
+.layer-bar{height:3px;border-radius:2px;transition:width .8s cubic-bezier(.4,0,.2,1);}
+
+.sc-ex{color:var(--cyan);}.sc-gd{color:var(--green);}.sc-md{color:var(--amber);}.sc-pr{color:var(--red);}
+.bar-ex{background:var(--cyan);}.bar-gd{background:var(--green);}.bar-md{background:var(--amber);}.bar-pr{background:var(--red);}
+.ring-ex{stroke:var(--cyan);}.ring-gd{stroke:var(--green);}.ring-md{stroke:var(--amber);}.ring-pr{stroke:var(--red);}
+
+/* PARAMS */
+.sec-title{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:9px;display:flex;align-items:center;gap:10px;}
+.sec-title::after{content:'';flex:1;height:1px;background:var(--border);}
+.params-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.param{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 12px;}
+.param label{display:block;font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:5px;}
+.param input[type=range]{width:100%;-webkit-appearance:none;height:4px;border-radius:2px;background:var(--border);outline:none;}
+.param input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--bg);}
+.param-val{font-family:var(--display);font-size:20px;font-weight:700;color:var(--text);margin-bottom:3px;}
+.param-full{grid-column:1/-1;}
+.toggle-wrap{display:flex;align-items:center;justify-content:space-between;padding:12px;}
+.toggle{width:42px;height:22px;border-radius:11px;background:var(--border);border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--accent);}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;}
+.toggle.on::after{transform:translateX(20px);}
+.btn-calc{width:100%;padding:14px;font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;background:var(--accent);color:#04111a;border:none;border-radius:11px;cursor:pointer;transition:opacity .15s,background .3s;margin-top:8px;}
+.btn-calc:active{opacity:.85;}
+.btn-api{width:100%;padding:11px;font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:1px;text-transform:uppercase;background:transparent;color:var(--accent);border:1px solid rgba(34,211,238,.3);border-radius:11px;cursor:pointer;transition:all .2s;margin-bottom:8px;}
+.btn-api:hover{background:rgba(34,211,238,.06);}
+
+/* WIND ROSE */
+.wind-rose{display:flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;}
+.wr-title{font-family:var(--display);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:9px;}
+.wr-dirs{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px);gap:2px;}
+.wr-dir{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:11px;font-weight:600;border-radius:6px;color:var(--text3);border:1px solid transparent;cursor:pointer;transition:all .15s;}
+.wr-dir.center{background:none;border:none;font-size:9px;color:var(--text3);}
+.wr-dir.active{background:rgba(34,211,238,.1);border-color:rgba(34,211,238,.3);color:var(--accent);}
+.wr-score{margin-top:8px;font-size:11px;color:var(--text2);}
+.wr-score span{font-family:var(--display);font-size:14px;font-weight:700;color:var(--accent);}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(4,17,26,.9);z-index:200;display:none;align-items:flex-end;backdrop-filter:blur(8px);}
+.overlay.on{display:flex;animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px 20px 0 0;padding:20px 20px 40px;width:100%;max-height:80vh;overflow-y:auto;animation:slideUp .25s ease;position:relative;}
+@keyframes slideUp{from{transform:translateY(40px)}to{transform:none}}
+.modal-handle{width:40px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 16px;}
+.modal-title{font-family:var(--display);font-size:24px;font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+.modal-score{font-family:var(--display);font-size:48px;font-weight:800;line-height:1;margin-bottom:12px;}
+.modal-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);}
+.modal-row:last-child{border-bottom:none;}
+.modal-key{font-size:12px;color:var(--text2);}
+.modal-val{font-family:var(--display);font-size:14px;font-weight:600;color:var(--text);}
+.modal-formula{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:11px;margin-top:12px;font-size:10px;color:var(--text2);line-height:1.7;font-family:monospace;}
+.modal-close{position:absolute;top:16px;right:16px;background:var(--card);border:1px solid var(--border);color:var(--text2);width:28px;height:28px;border-radius:50%;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+
+/* AI */
+.ai-card{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:14px;margin-bottom:9px;}
+.ai-label{font-family:var(--display);font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:7px;display:flex;align-items:center;gap:6px;}
+.ai-label::before{content:'◆';color:var(--accent);font-size:7px;}
+.ai-text{font-size:13px;color:var(--text);line-height:1.7;}
+.ai-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;}
+.ai-tag{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:600;border:1px solid var(--border2);color:var(--text2);font-family:var(--display);letter-spacing:.5px;}
+.empty-state{text-align:center;padding:32px;color:var(--text3);font-family:var(--display);letter-spacing:1px;text-transform:uppercase;font-size:11px;}
+
+/* Leaflet dark override */
+.leaflet-container{background:#04111a !important;}
+.leaflet-tile{filter:brightness(.8) saturate(.5) hue-rotate(180deg);}
+</style>
+</head>
+<body class="mode-fish">
+
+<div class="topbar">
+  <div class="logo" id="logoText">Weather·Layers</div>
+  <div class="topbar-right">
+    <button class="gps-btn" id="gpsBtn" onclick="getGPS()">📍 GPS</button>
+    <div class="topbar-time" id="topTime"></div>
+  </div>
+</div>
+
+<div class="mode-bar">
+  <button class="mode-btn on" id="modeBtn-fish" onclick="setMode('fish',this)">
+    <span class="mode-icon">🎣</span><span class="mode-label">Wędkarstwo</span>
+  </button>
+  <button class="mode-btn" id="modeBtn-sport" onclick="setMode('sport',this)">
+    <span class="mode-icon">⛵</span><span class="mode-label">Sport Wodny</span>
+  </button>
+  <button class="mode-btn" id="modeBtn-relax" onclick="setMode('relax',this)">
+    <span class="mode-icon">😌</span><span class="mode-label">Relaks</span>
+  </button>
+</div>
+
+<div class="hero">
+  <div class="hero-location" id="heroLoc">Zegrzyński</div>
+  <div class="hero-meta" id="heroMeta">8°C · Woda <span>11°C</span> · ↓ Ciśnienie</div>
+  <div class="action-score-wrap">
+    <div class="action-score-ring">
+      <svg width="76" height="76" viewBox="0 0 76 76">
+        <circle class="ring-track" cx="38" cy="38" r="32"/>
+        <circle class="ring-fill" id="ringFill" cx="38" cy="38" r="32" stroke-dasharray="201.06" stroke-dashoffset="201.06"/>
+      </svg>
+      <div class="ring-label">
+        <div class="ring-val sc-ex" id="ringVal">—</div>
+        <div class="ring-sub">score</div>
+      </div>
+    </div>
+    <div class="action-info">
+      <div class="action-mode-badge" id="modeBadge">🎣 Wędkarstwo</div>
+      <div class="action-title" id="actionTitle">Oblicz warunki</div>
+      <div class="action-desc" id="actionDesc">Ustaw parametry lub pobierz dane GPS</div>
+    </div>
+  </div>
+</div>
+
+<div class="tabs" style="top:calc(52px + 80px)">
+  <button class="tab on" onclick="goTab('pogoda',this)">Pogoda</button>
+  <button class="tab" onclick="goTab('warstwy',this)">Warstwy</button>
+  <button class="tab" onclick="goTab('radar',this)">Radar</button>
+  <button class="tab" onclick="goTab('parametry',this)">Params</button>
+  <button class="tab" onclick="goTab('rada',this)">Rada</button>
+</div>
+
+<!-- POGODA -->
+<div class="page on" id="tab-pogoda">
+  <div style="height:10px"></div>
+  <div id="alertBanners"></div>
+
+  <div class="weather-widget">
+    <div class="ww-header">
+      <div class="ww-title">Aktualna Pogoda</div>
+      <div class="ww-status" id="wwStatus">Brak danych</div>
+    </div>
+    <div class="ww-main">
+      <div class="ww-cell">
+        <div class="ww-cell-label">Temperatura</div>
+        <div class="ww-cell-val" id="ww-temp">—</div>
+        <div class="ww-cell-unit">°C powietrze</div>
+      </div>
+      <div class="ww-cell">
+        <div class="ww-cell-label">Woda</div>
+        <div class="ww-cell-val" id="ww-water">—</div>
+        <div class="ww-cell-unit">°C (szacowana)</div>
+      </div>
+      <div class="ww-cell">
+        <div class="ww-cell-label">Wiatr</div>
+        <div class="ww-cell-val" id="ww-wind">—</div>
+        <div class="ww-cell-unit" id="ww-winddir">km/h</div>
+      </div>
+      <div class="ww-cell">
+        <div class="ww-cell-label">Ciśnienie</div>
+        <div class="ww-cell-val" id="ww-pressure">—</div>
+        <div class="ww-cell-unit" id="ww-pressuretrend">hPa</div>
+      </div>
+    </div>
+    <div class="ww-row">
+      <div class="ww-mini"><div class="ww-mini-label">Wilgotność</div><div class="ww-mini-val" id="ww-hum">—</div><div class="ww-mini-unit">%</div></div>
+      <div class="ww-mini"><div class="ww-mini-label">Opady</div><div class="ww-mini-val" id="ww-precip">—</div><div class="ww-mini-unit">mm</div></div>
+      <div class="ww-mini"><div class="ww-mini-label">UV</div><div class="ww-mini-val" id="ww-uv">—</div><div class="ww-mini-unit">index</div></div>
+      <div class="ww-mini"><div class="ww-mini-label">Burza</div><div class="ww-mini-val" id="ww-thunder">—</div><div class="ww-mini-unit">%</div></div>
+    </div>
+  </div>
+
+  <!-- FORECAST 24h -->
+  <div class="weather-widget">
+    <div class="ww-header">
+      <div class="ww-title">Prognoza 24h</div>
+      <div class="ww-status" id="fcStatus">—</div>
+    </div>
+    <div class="forecast-strip" id="forecastStrip">
+      <div class="empty-state" style="padding:16px">Pobierz dane pogodowe</div>
+    </div>
+  </div>
+
+  <button class="btn-api" onclick="fetchWeather()">⟳ Pobierz dane z API</button>
+</div>
+
+<!-- WARSTWY -->
+<div class="page" id="tab-warstwy">
+  <div style="height:10px"></div>
+  <div class="layers-list" id="layersList">
+    <div class="empty-state">Pobierz dane lub ustaw parametry ręcznie</div>
+  </div>
+</div>
+
+<!-- RADAR -->
+<div class="page" id="tab-radar">
+  <div style="height:10px"></div>
+  <div class="radar-wrap">
+    <div class="radar-header">
+      <div class="radar-title">Radar Opadów · Live</div>
+      <div class="radar-controls">
+        <button class="rc-btn on" id="rcRadar" onclick="setRadarLayer('radar',this)">Deszcz</button>
+        <button class="rc-btn" id="rcSat" onclick="setRadarLayer('satellite',this)">Chmury</button>
+      </div>
+    </div>
+    <div id="radarMap"></div>
+    <div class="radar-legend">
+      <div class="radar-timestamp" id="radarTime">Ładowanie...</div>
+      <button class="radar-play-btn" id="playBtn" onclick="togglePlay()">▶ Play</button>
+    </div>
+  </div>
+  <div style="font-size:11px;color:var(--text3);text-align:center;padding:8px;">Dane: RainViewer · Mapa: OpenStreetMap</div>
+</div>
+
+<!-- PARAMETRY -->
+<div class="page" id="tab-parametry">
+  <div style="height:10px"></div>
+  <button class="btn-api" onclick="fetchWeather()">📡 Pobierz z Open-Meteo API</button>
+
+  <div class="sec-title">Temperatura</div>
+  <div class="params-grid">
+    <div class="param"><label>Powietrze</label><div class="param-val" id="v-airTemp">8°C</div><input type="range" min="-10" max="35" value="8" oninput="updParam('airTemp',this)"></div>
+    <div class="param"><label>Woda</label><div class="param-val" id="v-waterTemp">11°C</div><input type="range" min="0" max="30" value="11" oninput="updParam('waterTemp',this)"></div>
+  </div>
+
+  <div class="sec-title">Wiatr</div>
+  <div class="params-grid">
+    <div class="param"><label>Prędkość</label><div class="param-val" id="v-windSpeed">12 km/h</div><input type="range" min="0" max="80" value="12" oninput="updParam('windSpeed',this)"></div>
+    <div class="param"><label>Wilgotność</label><div class="param-val" id="v-humidity">72%</div><input type="range" min="20" max="100" value="72" oninput="updParam('humidity',this)"></div>
+  </div>
+
+  <div class="wind-rose">
+    <div class="wr-title">Kierunek Wiatru</div>
+    <div class="wr-dirs" id="windRose"></div>
+    <div class="wr-score">Wpływ: <span id="windDirScore">S · +15</span></div>
+  </div>
+
+  <div class="sec-title">Atmosfera</div>
+  <div class="params-grid">
+    <div class="param"><label>Ciśnienie</label><div class="param-val" id="v-pressure">1013 hPa</div><input type="range" min="960" max="1050" value="1013" oninput="updParam('pressure',this)"></div>
+    <div class="param"><label>Opady</label><div class="param-val" id="v-precipitation">0 mm</div><input type="range" min="0" max="30" value="0" oninput="updParam('precipitation',this)"></div>
+    <div class="param"><label>UV</label><div class="param-val" id="v-uvIndex">2</div><input type="range" min="0" max="11" value="2" step="0.5" oninput="updParam('uvIndex',this)"></div>
+    <div class="param"><label>Ryzyko burz</label><div class="param-val" id="v-thunderstormRisk">10%</div><input type="range" min="0" max="100" value="10" oninput="updParam('thunderstormRisk',this)"></div>
+    <div class="param param-full" style="padding:0">
+      <div class="toggle-wrap">
+        <div><div style="font-size:13px;color:var(--text2);">Ciśnienie spada</div><div style="font-size:10px;color:var(--text3);margin-top:2px;">Aktywny front atmosferyczny</div></div>
+        <button class="toggle on" id="tog-pressureFalling" onclick="togParam('pressureFalling',this)"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">Lokalizacja</div>
+  <div class="param" style="margin-bottom:12px">
+    <label>Nazwa miejsca</label>
+    <input type="text" id="locationInput" value="Zegrzyński"
+      style="width:100%;background:transparent;border:none;border-bottom:1px solid var(--border2);color:var(--text);font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;padding:4px 0;outline:none;"
+      oninput="params.locationName=this.value;document.getElementById('heroLoc').textContent=this.value">
+  </div>
+  <button class="btn-calc" onclick="doCalc()">⬡ Oblicz Warunki</button>
+</div>
+
+<!-- RADA -->
+<div class="page" id="tab-rada">
+  <div style="height:10px"></div>
+  <div id="aiContent"><div class="empty-state">Najpierw oblicz warunki</div></div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+Number.prototype.clamp=function(a,b){return Math.min(Math.max(this,a),b);}
+
+// ── STATE ──
+let currentMode='fish';
+let userLat=52.47, userLon=21.05; // default: Zegrze
+const params={
+  locationName:'Zegrzyński',airTemp:8,waterTemp:11,pressure:1013,
+  pressureFalling:true,windSpeed:12,windDirection:'S',
+  humidity:72,precipitation:0,uvIndex:2,thunderstormRisk:0.1,
+};
+
+// ── TIME ──
+function updTime(){document.getElementById('topTime').textContent=new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});}
+updTime();setInterval(updTime,30000);
+
+// ── GPS ──
+function getGPS(){
+  const btn=document.getElementById('gpsBtn');
+  btn.textContent='⟳ GPS';btn.classList.add('loading');
+  if(!navigator.geolocation){alert('Brak GPS');return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    userLat=pos.coords.latitude;
+    userLon=pos.coords.longitude;
+    btn.textContent='📍 GPS';btn.classList.remove('loading');
+    fetchWeather();
+    if(radarMap) radarMap.setView([userLat,userLon],9);
+    if(userMarker) userMarker.setLatLng([userLat,userLon]);
+  },err=>{
+    btn.textContent='📍 GPS';btn.classList.remove('loading');
+    alert('Nie można pobrać lokalizacji');
+  });
+}
+
+// ── OPEN-METEO API ──
+async function fetchWeather(){
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${userLat}&longitude=${userLon}`+
+    `&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation,weather_code,uv_index`+
+    `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,uv_index,cape`+
+    `&forecast_days=2&wind_speed_unit=kmh&timezone=auto`;
+
+  document.getElementById('wwStatus').textContent='Pobieranie...';
+  document.getElementById('wwStatus').className='ww-status';
+
+  try{
+    const res=await fetch(url);
+    const data=await res.json();
+    applyWeatherData(data);
+  } catch(e){
+    document.getElementById('wwStatus').textContent='Błąd połączenia';
+  }
+}
+
+function applyWeatherData(data){
+  const c=data.current;
+  const h=data.hourly;
+
+  // Current
+  params.airTemp=c.temperature_2m;
+  params.windSpeed=c.wind_speed_10m;
+  params.humidity=c.relative_humidity_2m;
+  params.pressure=c.surface_pressure;
+  params.precipitation=c.precipitation||0;
+  params.uvIndex=c.uv_index||0;
+
+  // Wind direction
+  params.windDirection=degToDir(c.wind_direction_10m);
+
+  // Estimate water temp (simplified: water lags ~3°C below air in spring)
+  params.waterTemp=Math.max(1, params.airTemp - 2.5);
+
+  // Thunderstorm from CAPE (convective energy) + weather code
+  const cape=h.cape?h.cape.slice(0,6).reduce((a,b)=>a+b,0)/6:0;
+  params.thunderstormRisk=Math.min(1,(cape/1500)*0.8+(isThunder(c.weather_code)?0.3:0));
+
+  // Pressure trend (compare with 3h ago if we have historical - use weather code heuristic)
+  params.pressureFalling=c.weather_code>=51;
+
+  // Estimate pressure falling from value
+  if(params.pressure<1005) params.pressureFalling=true;
+  else if(params.pressure>1020) params.pressureFalling=false;
+
+  // Update UI sliders
+  syncSliders();
+
+  // Update weather widget
+  document.getElementById('ww-temp').textContent=params.airTemp.toFixed(1);
+  document.getElementById('ww-water').textContent=params.waterTemp.toFixed(1);
+  document.getElementById('ww-wind').textContent=params.windSpeed.toFixed(0);
+  document.getElementById('ww-winddir').textContent=`km/h · ${params.windDirection}`;
+  document.getElementById('ww-pressure').textContent=params.pressure.toFixed(0);
+  document.getElementById('ww-pressuretrend').textContent=`hPa · ${params.pressureFalling?'↓ Spada':'→ Stabilne'}`;
+  document.getElementById('ww-hum').textContent=params.humidity;
+  document.getElementById('ww-precip').textContent=params.precipitation.toFixed(1);
+  document.getElementById('ww-uv').textContent=params.uvIndex.toFixed(1);
+  document.getElementById('ww-thunder').textContent=Math.round(params.thunderstormRisk*100);
+
+  const now=new Date();
+  document.getElementById('wwStatus').textContent='Live · '+now.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('wwStatus').className='ww-status live';
+
+  // Alerts
+  renderAlerts(c);
+
+  // Forecast
+  renderForecast(h);
+
+  // Hero location
+  document.getElementById('heroLoc').textContent=params.locationName;
+
+  // Auto-calc
+  doCalc(true);
+  buildRose();
+}
+
+function isThunder(code){return code>=95;}
+
+function degToDir(deg){
+  const dirs=['N','NE','E','SE','S','SW','W','NW'];
+  return dirs[Math.round(deg/45)%8];
+}
+
+function renderAlerts(c){
+  const el=document.getElementById('alertBanners');
+  el.innerHTML='';
+  if(c.weather_code>=95){
+    el.innerHTML+=`<div class="alert-banner"><div class="alert-icon">⛈</div><div><div class="alert-title">UWAGA: Burza</div><div class="alert-text">Kod pogodowy wskazuje na burzę. Opuść wodę, zachowaj bezpieczeństwo.</div></div></div>`;
+  }
+  if(c.wind_speed_10m>40){
+    el.innerHTML+=`<div class="alert-banner"><div class="alert-icon">💨</div><div><div class="alert-title">Silny wiatr: ${c.wind_speed_10m.toFixed(0)} km/h</div><div class="alert-text">Warunki niebezpieczne dla sportów wodnych i wędkarstwa.</div></div></div>`;
+  }
+  if(c.uv_index>7){
+    el.innerHTML+=`<div class="alert-banner" style="background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3)"><div class="alert-icon">☀️</div><div><div class="alert-title" style="color:var(--amber)">Wysokie UV: ${c.uv_index.toFixed(1)}</div><div class="alert-text">Stosuj krem z filtrem, unikaj ekspozycji 11–15.</div></div></div>`;
+  }
+}
+
+const WX_ICONS={0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',71:'❄️',73:'❄️',75:'❄️',80:'🌦️',81:'🌧️',82:'⛈️',95:'⛈️',96:'⛈️',99:'⛈️'};
+function wxIcon(code){return WX_ICONS[code]||'🌡️';}
+
+function renderForecast(h){
+  const strip=document.getElementById('forecastStrip');
+  const now=new Date();
+  const nowH=now.getHours();
+  strip.innerHTML='';
+  let shown=0;
+  for(let i=0;i<h.time.length&&shown<12;i++){
+    const t=new Date(h.time[i]);
+    if(t<now-1800000)continue;
+    const isNow=shown===0;
+    const hLabel=isNow?'Teraz':t.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
+    const item=document.createElement('div');
+    item.className='fc-item'+(isNow?' now':'');
+    const prob=h.precipitation_probability?h.precipitation_probability[i]:0;
+    item.innerHTML=`<div class="fc-time">${hLabel}</div><div class="fc-icon">${wxIcon(h.weather_code[i])}</div><div class="fc-temp">${h.temperature_2m[i].toFixed(0)}°</div><div class="fc-rain">${prob}%💧</div>`;
+    strip.appendChild(item);
+    shown++;
+  }
+  const d=new Date(h.time[0]);
+  document.getElementById('fcStatus').textContent=d.toLocaleDateString('pl-PL',{day:'numeric',month:'short'});
+}
+
+function syncSliders(){
+  const map={airTemp:'airTemp',waterTemp:'waterTemp',windSpeed:'windSpeed',humidity:'humidity',pressure:'pressure',precipitation:'precipitation',uvIndex:'uvIndex'};
+  const fmt={airTemp:v=>v.toFixed(1)+'°C',waterTemp:v=>v.toFixed(1)+'°C',windSpeed:v=>Math.round(v)+' km/h',humidity:v=>Math.round(v)+'%',pressure:v=>Math.round(v)+' hPa',precipitation:v=>v.toFixed(1)+' mm',uvIndex:v=>v.toFixed(1)};
+  Object.keys(map).forEach(k=>{
+    const el=document.querySelector(`input[oninput*="'${k}'"]`);
+    if(el){el.value=params[k];document.getElementById('v-'+k).textContent=fmt[k](params[k]);}
+  });
+  document.getElementById('tog-pressureFalling').classList.toggle('on',params.pressureFalling);
+}
+
+// ── MODE ──
+function setMode(mode,btn){
+  currentMode=mode;
+  document.body.className='mode-'+mode;
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('modeBadge').textContent={fish:'🎣 Wędkarstwo',sport:'⛵ Sport Wodny',relax:'😌 Relaks'}[mode];
+  buildRose();
+  if(document.querySelector('.layer'))doCalc(true);
+}
+
+// ── TABS ──
+function goTab(id,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('tab-'+id).classList.add('on');
+  if(id==='radar'&&!radarMap)initRadar();
+}
+
+// ── PARAMS ──
+const FMT={airTemp:v=>v+'°C',waterTemp:v=>v+'°C',windSpeed:v=>v+' km/h',humidity:v=>v+'%',pressure:v=>v+' hPa',precipitation:v=>v+' mm',uvIndex:v=>v,thunderstormRisk:v=>v+'%'};
+function updParam(key,el){
+  const raw=parseFloat(el.value);
+  params[key]=key==='thunderstormRisk'?raw/100:raw;
+  document.getElementById('v-'+key).textContent=FMT[key](raw);
+}
+function togParam(key,btn){params[key]=!params[key];btn.classList.toggle('on',params[key]);}
+
+// ── WIND ROSE ──
+const DIRS=[['NW','N','NE'],['W',null,'E'],['SW','S','SE']];
+const WB_FISH={N:-15,NE:-12,E:-5,SE:5,S:15,SW:12,W:8,NW:0};
+const WB_SPORT={N:5,NE:8,E:10,SE:12,S:8,SW:10,W:12,NW:7};
+const WB_RELAX={N:-10,NE:-8,E:-3,SE:5,S:10,SW:8,W:5,NW:0};
+function wb(d){return(currentMode==='fish'?WB_FISH:currentMode==='sport'?WB_SPORT:WB_RELAX)[d]||0;}
+function buildRose(){
+  const wrap=document.getElementById('windRose');wrap.innerHTML='';
+  DIRS.forEach(row=>row.forEach(d=>{
+    const el=document.createElement('div');
+    if(!d){el.className='wr-dir center';el.textContent='✦';}
+    else{
+      el.className='wr-dir'+(params.windDirection===d?' active':'');
+      el.textContent=d;
+      el.onclick=()=>{params.windDirection=d;buildRose();const b=wb(d);document.getElementById('windDirScore').textContent=d+' · '+(b>=0?'+':'')+b;};
+    }
+    wrap.appendChild(el);
+  }));
+  const b=wb(params.windDirection);
+  document.getElementById('windDirScore').textContent=params.windDirection+' · '+(b>=0?'+':'')+b;
+}
+buildRose();
+
+// ── SCORE COLOR ──
+function sc(s){if(s>=80)return'ex';if(s>=60)return'gd';if(s>=40)return'md';return'pr';}
+
+// ══════════════════════════════════════════
+// KALKULATORY (3 tryby)
+// ══════════════════════════════════════════
+function calcFish(p){
+  const layers=[];
+  const wOpt=Math.max(0,100-Math.abs(p.waterTemp-13)*6.5);
+  const aOpt=Math.max(0,100-Math.abs(p.airTemp-13)*4);
+  let l1=(wOpt*.6+aOpt*.4);
+  const delta=p.waterTemp-p.airTemp;
+  if(delta>2&&delta<8)l1+=5;
+  l1=l1.clamp(20,97);
+  layers.push({number:1,name:'Powierzchniowa',score:l1,desc:`Woda ${p.waterTemp.toFixed(1)}°C · Pow. ${p.airTemp.toFixed(1)}°C · Δ${delta.toFixed(1)}°C`,formula:'optWoda(13°C±)×0.6 + optPow(13°C±)×0.4\nBonus +5 stratyfikacja Δ∈(2,8)°C',data:{Woda:p.waterTemp+'°C',Powietrze:p.airTemp+'°C'}});
+  let windP=p.windSpeed<=10?0:p.windSpeed<=25?(p.windSpeed-10)*2.5:37.5+(p.windSpeed-25)*3;
+  const dB=WB_FISH[p.windDirection]||0;
+  const hB=p.humidity>85?-8:p.humidity>70?0:5;
+  let l2=(80-windP+dB+hB).clamp(15,95);
+  layers.push({number:2,name:'Graniczna',score:l2,desc:`Wiatr ${p.windSpeed} km/h · ${p.windDirection} · Wil. ${p.humidity}%`,formula:'80 - kara_wiatr + bonus_kier + bonus_wil\nS/SW najlepszy, N/NE najgorszy',data:{Wiatr:p.windSpeed+' km/h',Kierunek:p.windDirection,'Kara wiatru':windP.toFixed(0),'Bonus kier.':dB}});
+  const pN=p.pressure-1013;
+  let l3=p.pressureFalling?(88+Math.min(pN*.3,5)):(pN>10?72:pN>0?65:55);
+  l3=l3.clamp(30,95);
+  layers.push({number:3,name:'Frontowa',score:l3,desc:p.pressureFalling?`Spada (${p.pressure.toFixed(0)} hPa) → aktywne żerowanie`:`Stabilne (${p.pressure.toFixed(0)} hPa)`,formula:'Spada: 88 + kor\nStabilne: f(odchyl. od 1013)',data:{Ciśnienie:p.pressure.toFixed(0)+' hPa',Trend:p.pressureFalling?'↓ Spada':'→ Stabilne'}});
+  let l4=(90-p.thunderstormRisk*80);
+  if(p.precipitation>0&&p.precipitation<=5)l4+=8;else if(p.precipitation<=15)l4+=3;else l4-=15;
+  l4=l4.clamp(15,95);
+  layers.push({number:4,name:'Górna',score:l4,desc:`Burza ${(p.thunderstormRisk*100).toFixed(0)}% · Opady ${p.precipitation.toFixed(1)} mm`,formula:'90 - (ryzyko×80) + bonus_deszcz\nLekki deszcz +8, intensywny -15',data:{'Ryzyko burzy':(p.thunderstormRisk*100).toFixed(0)+'%',Opady:p.precipitation.toFixed(1)+' mm'}});
+  let uvP=p.uvIndex>6?(p.uvIndex-6)*10:p.uvIndex>4?(p.uvIndex-4)*4:0;
+  const tC=p.airTemp>=8&&p.airTemp<=22?0:p.airTemp<8?(8-p.airTemp)*3:(p.airTemp-22)*3;
+  let l5=(88-uvP-tC).clamp(25,95);
+  layers.push({number:5,name:'Komfort',score:l5,desc:`UV ${p.uvIndex.toFixed(1)} · ${p.airTemp}°C · ${p.airTemp>=8&&p.airTemp<=22?'OK':'Ekstremalnie'}`,formula:'88 - kara_UV - kara_temp\nKomfort wędkarza 8–22°C',data:{UV:p.uvIndex.toFixed(1),'Kara UV':uvP.toFixed(0),'Kara temp':tC.toFixed(0)}});
+  const l6=l1*.20+l2*.18+l3*.28+l4*.18+l5*.16;
+  const lbl=l6>=80?'Doskonałe':l6>=65?'Dobre':l6>=50?'Przeciętne':l6>=35?'Słabe':'Bardzo słabe';
+  layers.push({number:6,name:'Akcja',score:l6,desc:`${lbl} warunki wędkarskie`,formula:'W1×0.20+W2×0.18+W3×0.28+W4×0.18+W5×0.16\nFront (W3) dominuje',data:{'W1×0.20':(l1*.20).toFixed(1),'W2×0.18':(l2*.18).toFixed(1),'W3×0.28':(l3*.28).toFixed(1),'W4×0.18':(l4*.18).toFixed(1),'W5×0.16':(l5*.16).toFixed(1)}});
+  return layers;
+}
+
+function calcSport(p){
+  const layers=[];
+  let l1;
+  const dB=WB_SPORT[p.windDirection]||0;
+  if(p.windSpeed<5)l1=30;else if(p.windSpeed<=10)l1=60+(p.windSpeed-5)*5;else if(p.windSpeed<=20)l1=85+(p.windSpeed-10);else if(p.windSpeed<=30)l1=95-(p.windSpeed-20)*2;else l1=75-(p.windSpeed-30)*3;
+  l1=(l1+dB).clamp(10,97);
+  layers.push({number:1,name:'Wiatr',score:l1,desc:`${p.windSpeed} km/h · ${p.windDirection} · ${p.windSpeed<8?'Za słaby':p.windSpeed<=25?'Idealny':p.windSpeed<=40?'Silny':'Zbyt silny'}`,formula:'Optimum 15–25 km/h\n<8: brak zabawy | >40: niebezpieczny',data:{Prędkość:p.windSpeed+' km/h',Kierunek:p.windDirection}});
+  let l2=95-(p.thunderstormRisk*90);if(p.windSpeed>40)l2-=20;if(p.windSpeed>55)l2-=30;l2=l2.clamp(5,95);
+  layers.push({number:2,name:'Bezpieczeństwo',score:l2,desc:`Burza ${(p.thunderstormRisk*100).toFixed(0)}% · ${p.windSpeed>40?'⚠️ Silny wiatr':'Bezpiecznie'}`,formula:'95 - (burza×90)\nWiatr >40: -20, >55: -30',data:{'Ryzyko burzy':(p.thunderstormRisk*100).toFixed(0)+'%'}});
+  const estWave=p.windSpeed*0.04;
+  let l3=estWave<0.5?85:estWave<1?92:estWave<2?75:estWave<3?55:30;l3=l3.clamp(15,95);
+  layers.push({number:3,name:'Fale',score:l3,desc:`Szac. fala ~${estWave.toFixed(1)}m · ${estWave<1?'Spokojnie':estWave<2?'Umiarkowane':'Duże'}`,formula:'Szac. fala = wiatr×0.04m\n<0.5m: ideal | >3m: niebezpieczne',data:{'Szac. fala':estWave.toFixed(1)+' m'}});
+  let l4=95;if(p.precipitation>5)l4-=20;if(p.precipitation>15)l4-=20;if(p.humidity>90)l4-=15;l4=l4.clamp(20,95);
+  layers.push({number:4,name:'Widoczność',score:l4,desc:`Opady ${p.precipitation.toFixed(1)} mm · Wil. ${p.humidity}%`,formula:'Dobra widoczność = bezpieczeństwo\nDuże opady/mgła obniżają score',data:{Opady:p.precipitation.toFixed(1)+' mm',Wilgotność:p.humidity+'%'}});
+  const tC2=p.airTemp>=12&&p.airTemp<=25?0:p.airTemp<12?(12-p.airTemp)*4:(p.airTemp-25)*3;
+  const uvP2=p.uvIndex>7?(p.uvIndex-7)*8:0;
+  let l5=(90-tC2-uvP2).clamp(20,95);
+  layers.push({number:5,name:'Komfort',score:l5,desc:`${p.airTemp}°C · UV ${p.uvIndex.toFixed(1)}`,formula:'Komfort sportowca 12–25°C\nUV >7: dyskomfort',data:{Temperatura:p.airTemp+'°C',UV:p.uvIndex.toFixed(1)}});
+  const l6s=l1*.30+l2*.25+l3*.20+l4*.15+l5*.10;
+  const lblS=l6s>=80?'Doskonałe':l6s>=65?'Dobre':l6s>=50?'Przeciętne':l6s>=35?'Słabe':'Niebezpieczne';
+  layers.push({number:6,name:'Sport Score',score:l6s,desc:`${lblS} dla sportu wodnego`,formula:'W1×0.30+W2×0.25+W3×0.20+W4×0.15+W5×0.10\nWiatr i bezpieczeństwo dominują',data:{'W1×0.30':(l1*.30).toFixed(1),'W2×0.25':(l2*.25).toFixed(1),'W3×0.20':(l3*.20).toFixed(1),'W4×0.15':(l4*.15).toFixed(1),'W5×0.10':(l5*.10).toFixed(1)}});
+  return layers;
+}
+
+function calcRelax(p){
+  const layers=[];
+  const tOpt=Math.max(0,100-Math.abs(p.airTemp-24)*5);
+  let l1=tOpt.clamp(15,97);
+  layers.push({number:1,name:'Temperatura',score:l1,desc:`${p.airTemp}°C pow. · ${p.waterTemp}°C woda`,formula:'Optimum 22–26°C\nOdchylenie od 24°C = -5/°C',data:{Powietrze:p.airTemp+'°C',Woda:p.waterTemp+'°C'}});
+  let l2=p.uvIndex<=1?40:p.uvIndex<=4?90:p.uvIndex<=6?75:Math.max(20,75-(p.uvIndex-6)*15);l2=l2.clamp(15,95);
+  layers.push({number:2,name:'Słońce',score:l2,desc:`UV ${p.uvIndex.toFixed(1)} · ${p.uvIndex<=1?'Pochmurno':p.uvIndex<=4?'Idealne':p.uvIndex<=6?'Mocne':'Bardzo silne'}`,formula:'UV 2–4: idealne (90)\nUV >6: ryzyko oparzenia',data:{UV:p.uvIndex.toFixed(1)}});
+  const dBR=WB_RELAX[p.windDirection]||0;
+  let l3=p.windSpeed<=5?88:p.windSpeed<=12?80:p.windSpeed<=20?65:p.windSpeed<=30?45:25;l3=(l3+dBR).clamp(15,95);
+  layers.push({number:3,name:'Wiatr',score:l3,desc:`${p.windSpeed} km/h · ${p.windDirection} · ${p.windSpeed<=5?'Cisza':p.windSpeed<=12?'Delikatny':p.windSpeed<=20?'Umiarkowany':'Nieprzyjemny'}`,formula:'<5 km/h: idealne (88)\n>30 km/h: relaks niemożliwy',data:{Prędkość:p.windSpeed+' km/h',Kierunek:p.windDirection}});
+  let l4=p.precipitation===0?(p.thunderstormRisk>0.3?70:95):p.precipitation<=2?60:p.precipitation<=8?35:10;l4=l4.clamp(5,95);
+  layers.push({number:4,name:'Opady',score:l4,desc:`${p.precipitation.toFixed(1)} mm · Burza ${(p.thunderstormRisk*100).toFixed(0)}%`,formula:'Brak opadów = 95\nKażdy deszcz drastycznie obniża score',data:{Opady:p.precipitation.toFixed(1)+' mm','Ryzyko burzy':(p.thunderstormRisk*100).toFixed(0)+'%'}});
+  let l5=80;if(p.humidity>80)l5-=10;if(p.humidity>90)l5-=15;if(p.airTemp>30)l5-=10;if(p.waterTemp>=20&&p.waterTemp<=26)l5+=8;l5=l5.clamp(20,95);
+  layers.push({number:5,name:'Komfort',score:l5,desc:`Wil. ${p.humidity}% · Woda ${p.waterTemp.toFixed(1)}°C`,formula:'Baza 80\nWil.>80%: -10 | Woda 20–26°C: +8',data:{Wilgotność:p.humidity+'%',Woda:p.waterTemp.toFixed(1)+'°C'}});
+  const l6r=l1*.25+l2*.20+l3*.20+l4*.20+l5*.15;
+  const lblR=l6r>=80?'Wymarzony dzień':l6r>=65?'Przyjemnie':l6r>=50?'Znośnie':l6r>=35?'Niezbyt dobrze':'Zostań w domu';
+  layers.push({number:6,name:'Relax Score',score:l6r,desc:`${lblR} nad wodą`,formula:'W1×0.25+W2×0.20+W3×0.20+W4×0.20+W5×0.15',data:{'W1×0.25':(l1*.25).toFixed(1),'W2×0.20':(l2*.20).toFixed(1),'W3×0.20':(l3*.20).toFixed(1),'W4×0.20':(l4*.20).toFixed(1),'W5×0.15':(l5*.15).toFixed(1)}});
+  return layers;
+}
+
+// ── MAIN CALC ──
+let lastLayers=[];
+function doCalc(silent){
+  const layers=currentMode==='fish'?calcFish(params):currentMode==='sport'?calcSport(params):calcRelax(params);
+  lastLayers=layers;
+  renderLayers(layers);
+  renderHero(layers);
+  renderAI(layers);
+  if(!silent)goTab('warstwy',document.querySelectorAll('.tab')[1]);
+}
+
+function renderHero(layers){
+  const l6=layers[5];const s=Math.round(l6.score);const c=sc(l6.score);
+  document.getElementById('heroLoc').textContent=params.locationName;
+  document.getElementById('heroMeta').innerHTML=`${params.airTemp.toFixed(1)}°C · Woda <span>${params.waterTemp.toFixed(1)}°C</span> · ${params.pressureFalling?'↓ Spada':'→ Stabilne'}`;
+  const circ=201.06;const off=circ-(s/100)*circ;
+  const ring=document.getElementById('ringFill');ring.className='ring-fill ring-'+c;
+  setTimeout(()=>ring.style.strokeDashoffset=off,50);
+  document.getElementById('ringVal').textContent=s;document.getElementById('ringVal').className='ring-val sc-'+c;
+  document.getElementById('actionTitle').textContent=l6.desc.split('·')[0].trim();
+  document.getElementById('actionDesc').textContent=l6.desc;
+}
+
+function renderLayers(layers){
+  const el=document.getElementById('layersList');el.innerHTML='';
+  layers.forEach((l,i)=>{
+    const c=sc(l.score);const s=Math.round(l.score);
+    const div=document.createElement('div');div.className='layer';div.style.animationDelay=(i*.06)+'s';
+    div.innerHTML=`<div class="layer-num">${l.number}</div><div class="layer-body"><div class="layer-name">${l.name}</div><div class="layer-desc">${l.desc}</div></div><div class="layer-right"><div class="layer-score sc-${c}">${s}</div><div class="layer-bar-wrap"><div class="layer-bar bar-${c}" style="width:${s}%"></div></div></div>`;
+    div.onclick=()=>openModal(l);el.appendChild(div);
+  });
+}
+
+function openModal(l){
+  const c=sc(l.score);const s=Math.round(l.score);
+  const rows=Object.entries(l.data).map(([k,v])=>`<div class="modal-row"><div class="modal-key">${k}</div><div class="modal-val">${v}</div></div>`).join('');
+  document.getElementById('modalContent').innerHTML=`<div class="modal-title sc-${c}">${l.number}. ${l.name}</div><div class="modal-score sc-${c}">${s}<span style="font-size:20px;color:var(--text3)">/100</span></div><div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">${l.desc}</div>${rows}<div class="modal-formula">${l.formula.replace(/\n/g,'<br>')}</div>`;
+  document.getElementById('overlay').classList.add('on');
+}
+function closeModal(e){if(!e||e.target===document.getElementById('overlay'))document.getElementById('overlay').classList.remove('on');}
+
+// ── AI ──
+function renderAI(layers){
+  const s=Math.round(layers[5].score);
+  document.getElementById('aiContent').innerHTML=`
+    <div class="ai-card"><div class="ai-label">Analiza · Score ${s}/100</div><div class="ai-text">${genMain(layers)}</div><div class="ai-tags">${genTags(layers).map(t=>`<span class="ai-tag">${t}</span>`).join('')}</div></div>
+    <div class="ai-card"><div class="ai-label">${currentMode==='fish'?'Metoda':currentMode==='sport'?'Rekomendacja':'Co robić'}</div><div class="ai-text">${genAction(layers)}</div></div>
+    <div class="ai-card"><div class="ai-label">Najlepszy czas</div><div class="ai-text">${genTiming(layers)}</div></div>`;
+}
+
+function genMain(layers){
+  const s=layers[5].score;
+  if(currentMode==='fish'){
+    let t=s>=80?'Wyjątkowy dzień. ':s>=65?'Dobre warunki. ':s>=50?'Przeciętne. ':'Trudny dzień. ';
+    if(params.pressureFalling)t+='Spadające ciśnienie pobudza ryby przed frontem. ';
+    if(params.windDirection==='S'||params.windDirection==='SW')t+='Wiatr z południa sprzyja żerowaniu. ';
+    if(params.windDirection==='N'||params.windDirection==='NE')t+='Wiatr z północy — ryby kapryśne. ';
+    if(params.precipitation>0&&params.precipitation<=5)t+='Lekki deszcz natlenowuje wodę. ';
+    if(params.thunderstormRisk>0.5)t+='⚠️ Ryzyko burzy — zachowaj ostrożność! ';
+    return t;
+  } else if(currentMode==='sport'){
+    let t=s>=80?'Doskonałe warunki! ':s>=65?'Dobre — warto wypłynąć. ':s>=50?'Przeciętnie. ':'Słabe lub niebezpieczne. ';
+    if(params.windSpeed<8)t+='Za mało wiatru dla żeglarstwa. ';
+    else if(params.windSpeed<=25)t+='Wiatr idealny! ';
+    else t+='Silny wiatr — tylko zaawansowani. ';
+    if(params.thunderstormRisk>0.3)t+='⚠️ Ryzyko burzy — obserwuj niebo. ';
+    return t;
+  } else {
+    let t=s>=80?'Wymarzony dzień! ':s>=65?'Przyjemne warunki. ':s>=50?'Znośnie. ':'Zostań w domu. ';
+    if(params.precipitation>0)t+='Opady obniżają komfort. ';
+    if(params.uvIndex>6)t+='Silne UV — kremuj się. ';
+    if(params.waterTemp>=20&&params.waterTemp<=26)t+='Woda idealna do kąpieli! ';
+    return t;
+  }
+}
+
+function genAction(layers){
+  const s=layers[5].score;const wt=params.waterTemp;const ws=params.windSpeed;
+  if(currentMode==='fish'){
+    if(s<40)return'Grunt z małą przynętą w osłoniętych zatokach.';
+    if(wt<8)return'Zimna woda: spinning bardzo powolny przy dnie.';
+    if(wt<=15)return'Optimum dla szczupaka. Jig przy dnie, powolny retrieve.';
+    if(wt<=22)return'Rano topwater, południe dropshot/grunt w głębi.';
+    return'Ryby w cieniu roślinności. Łów rano i wieczorem.';
+  } else if(currentMode==='sport'){
+    if(s<40)return'Warunki nieodpowiednie — zostań na lądzie.';
+    if(ws<8)return'Za mało wiatru. Kajaki, paddleboarding, pływanie.';
+    if(ws<=15)return'Żeglowanie rekreacyjne, windsurfing dla początkujących.';
+    if(ws<=25)return'Idealny wiatr! Żeglarstwo, windsurfing, kite.';
+    return'Silny wiatr — tylko doświadczeni żeglarze.';
+  } else {
+    if(s<40)return'Spacer zamiast plaży.';
+    if(params.airTemp<15)return'Chłodno — kawa nad wodą, spacer.';
+    if(params.airTemp<=28)return`Idealnie! ${wt>=20?'Woda do kąpieli. ':''}Leżak i odpoczynek.`;
+    return'Upał — cień, woda, unikaj słońca 12–15.';
+  }
+}
+
+function genTiming(layers){
+  if(currentMode==='fish'){
+    const f=params.pressureFalling;
+    return(f?'🌅 <strong>Teraz!</strong> — szczyt przed frontem.<br>':'🌄 <strong>Świt 6–8</strong> — najlepsza pora.<br>')+`☀️ <strong>Południe</strong> — ${params.waterTemp>20?'ryby w głębi':'umiarkowanie'}.<br>🌆 <strong>Zmierzch</strong> — drugi szczyt żerowania.`;
+  } else if(currentMode==='sport'){
+    return'🌅 <strong>Rano 8–11</strong> — wiatr stabilny, fale spokojne.<br>☀️ <strong>Południe</strong> — wiatr w sile.<br>🌆 <strong>Popołudnie 14–17</strong> — najsilniejszy wiatr dnia.<br>🌇 <strong>Wieczór</strong> — kajaki i paddleboard.';
+  } else {
+    return`🌅 <strong>Rano 9–11</strong> — świeże powietrze, mniej turystów.<br>☀️ <strong>Południe</strong> — ${params.uvIndex>6?'⚠️ Unikaj, silne UV':'szczyt słońca'}.<br>🌆 <strong>15–18</strong> — ${params.waterTemp>=20?'woda najcieplejsza':'przyjemna temperatura'}.<br>🌇 <strong>Wieczór</strong> — zachód słońca nad wodą.`;
+  }
+}
+
+function genTags(layers){
+  const tags=[];const s=layers[5].score;
+  if(s>=80)tags.push('🟢 Doskonałe');else if(s>=65)tags.push('🟡 Dobre');else if(s>=50)tags.push('🟠 Przeciętne');else tags.push('🔴 Słabe');
+  if(params.pressureFalling)tags.push('↓ Front');
+  if(params.windSpeed<8)tags.push('🍃 Cisza');else if(params.windSpeed>30)tags.push('💨 Wietrzno');
+  if(currentMode==='fish'&&params.waterTemp>=10&&params.waterTemp<=18)tags.push('🎣 Opt.temp');
+  if(currentMode==='sport'&&params.windSpeed>=10&&params.windSpeed<=25)tags.push('⛵ Ideał');
+  if(currentMode==='relax'&&params.waterTemp>=20&&params.waterTemp<=26)tags.push('🏖️ Kąpiel');
+  if(params.precipitation>0&&params.precipitation<8)tags.push('🌧 Deszcz');
+  if(params.thunderstormRisk>0.5)tags.push('⛈ Burza!');
+  tags.push(params.windDirection+' wiatr');
+  return tags;
+}
+
+// ══════════════════════════════════════════
+// RADAR — RainViewer + Leaflet
+// ══════════════════════════════════════════
+let radarMap=null, userMarker=null;
+let radarFrames=[], currentFrame=0, playing=false, playInterval=null;
+let radarLayer=null, currentProduct='radar';
+
+function initRadar(){
+  // RainViewer darmowy API: max zoom 7, kafelki 512px
+  radarMap=L.map('radarMap',{zoomControl:true,attributionControl:false,maxZoom:7}).setView([userLat,userLon],6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:7}).addTo(radarMap);
+  userMarker=L.circleMarker([userLat,userLon],{radius:8,color:'#22d3ee',fillColor:'#22d3ee',fillOpacity:.9,weight:2}).addTo(radarMap).bindPopup('Twoja lokalizacja');
+  loadRadarFrames();
+  setInterval(loadRadarFrames,5*60*1000);
+}
+
+async function loadRadarFrames(){
+  try{
+    const res=await fetch('https://api.rainviewer.com/public/weather-maps.json');
+    const data=await res.json();
+    const host="https://tilecache.rainviewer.com";
+    if(currentProduct==='radar'){
+      // Oficjalny format: 512px tiles, color=2 (Universal Blue), 1_1=smooth+snow
+      radarFrames=(data.radar.past||[]).map(f=>({
+        time:f.time,
+        path:host+f.path+'/512/{z}/{x}/{y}/2/1_1.png'
+      }));
+    } else {
+      radarFrames=(data.satellite&&data.satellite.infrared?data.satellite.infrared:[]).map(f=>({
+        time:f.time,
+        path:host+f.path+'/512/{z}/{x}/{y}/0/0_0.png'
+      }));
+    }
+    if(!radarFrames.length){document.getElementById('radarTime').textContent='Brak danych radaru';return;}
+    currentFrame=radarFrames.length-1;
+    showFrame(currentFrame);
+  } catch(e){document.getElementById('radarTime').textContent='Blad: '+e.message;}
+}
+
+function showFrame(idx){
+  if(!radarFrames.length)return;
+  if(radarLayer)radarMap.removeLayer(radarLayer);
+  const f=radarFrames[idx];
+  radarLayer=L.tileLayer(f.path,{opacity:0.65,maxZoom:7,tileSize:512,zoomOffset:-1}).addTo(radarMap);
+  const t=new Date(f.time*1000);
+  document.getElementById('radarTime').textContent=t.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+' · '+t.toLocaleDateString('pl-PL',{day:'numeric',month:'short'});
+}
+
+function togglePlay(){
+  if(playing){
+    clearInterval(playInterval);playing=false;
+    document.getElementById('playBtn').textContent='▶ Play';
+  } else {
+    playing=true;document.getElementById('playBtn').textContent='⏸ Stop';
+    playInterval=setInterval(()=>{currentFrame=(currentFrame+1)%radarFrames.length;showFrame(currentFrame);},700);
+  }
+}
+
+function setRadarLayer(product,btn){
+  currentProduct=product;
+  document.querySelectorAll('.rc-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  if(radarMap)loadRadarFrames();
+}
+
+// Auto-calc
+doCalc(true);
+</script>
+</body>
+</html>
