@@ -456,7 +456,7 @@ async function fetchWeather(){
   document.getElementById('wwStatus').className='ww-status';
 
   try{
-    const res = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(url));
+    fetch("https://corsproxy.io/?" + encodeURIComponent(url))
     const data=await res.json();
     applyWeatherData(data);
   } catch(e){
